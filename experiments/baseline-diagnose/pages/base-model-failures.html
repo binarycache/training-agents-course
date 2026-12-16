@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the base model fails</title>
+<meta name="claude:search" content="Measured failure analysis of a small coding agent (Qwen3-1.7B) on 257 Python problems, 771 attempts: each failed attempt sorted by its exact cause, with real examples, and a fine-tuning plan ranked by the points each fix can win back.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#e9edf2);--mute:light-dark(#5f6975,#9aa5b1);--line:light-dark(#e3e7ec,#2a333d);--soft:light-dark(#f3f5f7,#182028);--y:#ffd84a;--yi:#101418;--red:light-dark(#d93025,#ff7b72);--grn:light-dark(#1b8a50,#6ee7a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}.in{max-width:1240px;margin:0 auto}.alt{background:var(--soft)}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 18px;font-weight:800}
+h3{font-size:19px;margin:0 0 4px;font-weight:800}p{margin:0 0 10px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:13px}
+code{font:13.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+svg{display:block;width:100%}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}@media(max-width:700px){.big{grid-template-columns:minmax(0,1fr)}}
+.big div{border-top:3px solid var(--ink);padding-top:6px;font-size:14px}.big b{display:block;font-size:clamp(34px,4vw,50px);line-height:1.05;font-weight:800}
+.big .k{background:var(--y);color:var(--yi);border-top-color:var(--yi);padding:6px 10px 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--bg);border-radius:14px;padding:16px;display:grid;gap:6px;align-content:start}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:20px;width:max-content}
+.t1{background:var(--ink);color:var(--bg)}.t2{background:var(--y);color:var(--yi)}.t3{background:var(--line);color:var(--ink)}
+.card .ex{font:12.5px/1.45 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:8px;padding:8px;white-space:pre-wrap;overflow-x:auto}
+.card .fix{font-size:14px;border-top:1px solid var(--line);padding-top:8px}.card .fix b{color:var(--mute)}
+.plan{display:grid;gap:12px;counter-reset:p}
+.pl{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,200px);gap:16px;align-items:center;background:var(--soft);border-radius:14px;padding:16px}
+@media(max-width:700px){.pl{grid-template-columns:44px minmax(0,1fr)}.pl .num{grid-column:2}}
+.pl::before{counter-increment:p;content:counter(p);width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:20px}
+.pl.top{background:var(--y);color:var(--yi)}.pl.top::before{background:var(--yi);color:var(--y)}
+.pl .num b{display:block;font-size:26px;font-weight:800;line-height:1.1}.pl .num span{font-size:13px}
+.pl p{margin:4px 0 0;font-size:15px}
+#funnel{height:auto}
+
+.fam{display:grid;gap:8px;margin-top:10px}
+.br{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr) 60px;gap:12px;align-items:center;font-size:15px;font-weight:700}
+@media(max-width:700px){.br{grid-template-columns:minmax(0,1fr) 50px}.br .tk{grid-column:1/-1;order:3}}
+.br .tk{height:30px;background:var(--soft);border-radius:4px;position:relative}.br .tk i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.br b{text-align:right;font-size:20px}
+.fh{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;border-bottom:3px solid var(--ink);padding-bottom:4px}.fh h3{font-size:22px}.fh span{font-weight:800}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.mist{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}@media(max-width:860px){.mist{grid-template-columns:minmax(0,1fr)}}
+.code{font:14px/1.5 ui-monospace,Menlo,monospace;background:#101418;color:#e9edf2;border-radius:12px;padding:14px 16px;white-space:pre;overflow-x:auto}
+.code .bad{background:#d93025;color:#fff;border-radius:3px;padding:0 2px}.code .lbl{color:#ffd84a;font-weight:700}.code .dim{color:#8b96a3}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vs div{background:var(--bg);border-radius:12px;padding:14px}.vs b{display:block;font-size:40px;font-weight:800;line-height:1.05}.vs .k{background:var(--y);color:var(--yi)}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0}.dots i{width:12px;height:12px;border-radius:2px;background:var(--line)}
+</style></head><body>
+
+<section class="band"><div class="in">
+<h1>Where the base model fails, attempt by attempt</h1>
+<p class="mute">We reran the baseline and kept every attempt: every message, every code run, every hidden test's error. Qwen3-1.7B, 257 Python problems, 3 attempts each.</p>
+<div class="big">
+ <div><b>0.471</b>score this run (the base model moves between 0.465 and 0.511 from run to run)</div>
+ <div class="k"><b>451</b>of 771 attempts failed at least one hidden test</div>
+ <div><b>111</b>of 257 problems failed in all 3 attempts</div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>What went wrong in the 451 failed attempts</h2>
+<p class="small mute">Each failed attempt counted once, under the first thing that broke it.</p>
+<div id="bars"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Mistake 1: it breaks its own code before it runs</h2>
+<div class="mist">
+<div>
+<div class="code"><span class="lbl">What the model sent (problem 14, a real attempt)</span>
+def find_Volume(base, height, length):<span class="bad">\n</span>    return (base * height * length) / 2
+
+<span class="lbl">What came back</span>
+<span class="dim">SyntaxError: unexpected character after
+line continuation character</span></div>
+<p class="small mute" style="margin-top:10px">The model writes the two characters <code>\</code> and <code>n</code> instead of a line break, so Python sees one broken line. The function never exists, and every hidden test fails.</p>
+</div>
+<div>
+<div class="vs">
+ <div class="k"><b>138</b>failed attempts never ran one line of code because of this</div>
+ <div><b>127</b>of those 138 used all 6 turns, hitting the same error again and again</div>
+</div>
+<h3 style="margin-top:18px">After seeing this error, its next try:</h3>
+<svg id="after" style="height:70px" role="img" aria-label="What the model did after the error"></svg>
+<div class="vs" style="margin-top:14px">
+ <div><b>3</b>of the teacher's 1,380 traces have this error</div>
+ <div><b>65</b>of the 138 are problems it solved in another attempt</div>
+</div>
+</div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Mistake 2: it says "done" without running the example</h2>
+<div class="mist">
+<div class="code"><span class="lbl">Task 11: remove first and last "l" from "hello"
+Example in the prompt: remove_Occ("hello","l") == "heo"</span>
+
+string = string[:first_index] + string[first_index+1:]
+<span class="dim"># the string is now shorter, but the old index is reused:</span>
+string = string[:last_index] + string[<span class="bad">last_index+1</span>:]
+
+<span class="lbl">Model's last message</span>
+"The function remove_Occ has been defined to remove
+the first and last occurrences..."
+
+<span class="lbl">Hidden test</span>
+<span class="bad">remove_Occ('hello','l') == 'heo'  failed</span>  <span class="dim">(the same example)</span></div>
+<div>
+<div class="vs">
+ <div class="k"><b>157</b>failed attempts got the prompt's own example wrong</div>
+ <div><b>94</b>of them never ran that example</div>
+</div>
+<h3 style="margin-top:18px">How often the example gets run</h3>
+<svg id="ranex" style="height:180px" role="img" aria-label="Share of traces that ran the example test"></svg>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Smaller mistakes, real examples</h2>
+<div class="cards">
+ <div class="card"><span class="tag t2">29 attempts</span><h3>Renames the function</h3><div class="ex">tests call   test_duplicate(...)
+model wrote  has_duplicate(...)
+
+tests call   zero_count(...)
+model wrote  zero_ratio(...)</div><p class="small">The code may be right; the tests can't find it.</p></div>
+ <div class="card"><span class="tag t2">26 attempts</span><h3>A tool call the server can't read</h3><div class="ex">{"code": "def bitwise_xor(t1, t2):
+  return tuple(map(...)}}"}
+                         ↑ brackets don't match</div><p class="small">Broken JSON goes out as plain text, so nothing runs and the attempt ends.</p></div>
+ <div class="card"><span class="tag t3">72 attempts</span><h3>Real logic errors</h3><div class="ex">45  passes the example, fails other tests
+21  crashes (TypeError, ValueError…)
+ 5  calls a helper it never wrote
+ 1  wrong arguments</div><p class="small">The hard part of coding. Copying the teacher helps less here.</p></div>
+ <div class="card"><span class="tag t1">27 attempts</span><h3>Not the model's fault</h3><div class="ex">bin(8)          → blocked by the sandbox
+sum(int(d) for n in xs for d in str(n))
+                → "variable d not defined"</div><p class="small">Valid Python that the course's restricted interpreter refuses. Every model gets the same harness, so leave it.</p></div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>What to train, ranked by points to win back</h2>
+<svg id="roi" role="img" aria-label="Score points lost by fix" style="height:auto"></svg>
+<div class="plan" id="plan" style="margin-top:20px"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>The pipeline</h2>
+<svg viewBox="0 0 960 150" role="img" aria-label="Pipeline steps">
+ <rect x="0" y="10" width="300" height="130" rx="14" fill="var(--soft)"/><text x="18" y="46" font-size="19" font-weight="800" fill="var(--ink)">1. Run on HF Jobs</text><text x="18" y="74" font-size="13" fill="var(--mute)">eval_diagnose.py: the course's evaluation</text><text x="18" y="94" font-size="13" fill="var(--mute)">plus a full record of every attempt</text><text x="18" y="118" font-size="13" fill="var(--mute)">A100, 5 minutes, no token in the job</text>
+ <text x="312" y="82" font-size="28" font-weight="800" fill="var(--ink)">→</text>
+ <rect x="340" y="10" width="290" height="130" rx="14" fill="var(--soft)"/><text x="358" y="46" font-size="19" font-weight="800" fill="var(--ink)">2. Fetch the records</text><text x="358" y="74" font-size="13" fill="var(--mute)">fetch_from_logs.py: 771 attempts</text><text x="358" y="94" font-size="13" fill="var(--mute)">into one file, then a scan</text><text x="358" y="118" font-size="13" fill="var(--mute)">for tokens (none found)</text>
+ <text x="642" y="82" font-size="28" font-weight="800" fill="var(--ink)">→</text>
+ <rect x="670" y="10" width="290" height="130" rx="14" fill="var(--y)"/><text x="688" y="46" font-size="19" font-weight="800" fill="var(--yi)">3. Sort the failures</text><text x="688" y="74" font-size="13" fill="var(--yi)">analyze.py on the laptop,</text><text x="688" y="94" font-size="13" fill="var(--yi)">no model: one cause per attempt,</text><text x="688" y="118" font-size="13" fill="var(--yi)">plus real examples of each</text>
+</svg>
+<p class="small mute" style="margin-top:12px">An earlier run (score 0.492) found the same pattern: the escaping error killed 128 attempts there. After training, point the same pipeline at the trained model to see which causes shrank.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const F=[
+ ['Broke the tool call itself','var(--y)',[['Wrote \\n instead of a line break',138],['Renamed the function',29],['Tool call the server could not read',26],['Other syntax error, or no code at all',2]]],
+ ['Never checked its answer','var(--ink)',[['Got the prompt\'s own example wrong',157]]],
+ ['Real logic errors','var(--mute)',[['Passes the example, fails other tests',45],['Crashed on hidden tests',21],['Calls a helper it never wrote',5],['Wrong arguments',1]]],
+ ['Not the model: sandbox limits','var(--line)',[['Valid Python the sandbox refuses',27]]]];
+$('bars').innerHTML=F.map(f=>{const t=f[2].reduce((a,x)=>a+x[1],0);return '<div class="fh"><h3><span class="sw" style="background:'+f[1]+';border:1px solid var(--ink)"></span>'+f[0]+'</h3><span>'+t+' of 451</span></div><div class="fam">'+f[2].map(r=>'<div class="br"><span>'+r[0]+'</span><div class="tk"><i style="width:'+(100*r[1]/160)+'%;background:'+f[1]+';border:1px solid var(--ink)"></i></div><b>'+r[1]+'</b></div>').join('')+'</div>'}).join('');
+{const s=$('after'),W=s.clientWidth||500,tot=1030,seg=[[734,'same error again','var(--red)','#fff'],[153,'fixed','var(--grn)','#fff'],[143,'stopped','var(--line)','var(--ink)']];let x=0;s.setAttribute('viewBox','0 0 '+W+' 70');
+s.innerHTML=seg.map(g=>{const w=g[0]/tot*W,r='<rect x="'+x+'" y="0" width="'+(w-2)+'" height="44" fill="'+g[2]+'"/>'+(w>60?'<text x="'+(x+8)+'" y="28" font-size="14" font-weight="800" fill="'+g[3]+'">'+g[0]+'</text>':'')+'<text x="'+(x+2)+'" y="64" font-size="12" fill="var(--mute)">'+(w>60?g[1]:'')+'</text>';x+=w;return r}).join('');}
+{const s=$('ranex'),W=s.clientWidth||500;s.setAttribute('viewBox','0 0 '+W+' 180');const rows=[['Teacher traces',1262/1380,'var(--y)','91%'],['Student, attempts that passed',150/320,'var(--grn)','47%'],['Student, attempts that failed',(451-347)/451,'var(--red)','23%']];
+s.innerHTML=rows.map((r,i)=>'<text x="0" y="'+(20+i*56)+'" font-size="13" font-weight="700" fill="var(--ink)">'+r[0]+'</text><rect x="0" y="'+(28+i*56)+'" width="'+W+'" height="22" fill="var(--soft)"/><rect x="0" y="'+(28+i*56)+'" width="'+(W*r[1])+'" height="22" fill="'+r[2]+'"/><text x="'+(W*r[1]+6)+'" y="'+(45+i*56)+'" font-size="14" font-weight="800" fill="var(--ink)">'+r[3]+'</text>').join('');}
+{const R=[['Tool-call mistakes',0.253,'var(--y)'],['Not checking the example',0.181,'var(--ink)'],['Logic errors',0.081,'var(--mute)'],['Sandbox (leave alone)',0.035,'var(--line)']];const s=$('roi'),W=s.clientWidth||900,H=R.length*52+30,lw=Math.min(240,W*0.38),sc=(W-lw-70)/0.26;s.setAttribute('viewBox','0 0 '+W+' '+H);s.style.height=H+'px';
+s.innerHTML='<text x="0" y="16" font-size="13" fill="var(--mute)">Score lost to each kind of mistake, out of the 0.53 the model missed</text>'+R.map((r,i)=>'<text x="0" y="'+(52+i*52)+'" font-size="15" font-weight="800" fill="var(--ink)">'+r[0]+'</text><rect x="'+lw+'" y="'+(32+i*52)+'" width="'+(r[1]*sc)+'" height="30" rx="4" fill="'+r[2]+'" stroke="var(--ink)"/><text x="'+(lw+r[1]*sc+8)+'" y="'+(53+i*52)+'" font-size="16" font-weight="800" fill="var(--ink)">'+r[1].toFixed(2)+'</text>').join('');}
+const P=[
+[1,'Train on the teacher traces (the course recipe)','The teacher shows the exact habits the student lacks: clean line breaks (only 3 of its 1,380 traces slip), the exact function name, and running the example before answering (91% of traces). Aims at the two biggest bars, worth up to 0.43 together. The course measured +0.24 from this alone.','up to +0.43','about $0.50 to train'],
+[0,'Add traces that recover from the \\n error','The student repeats this error 734 of 1,030 times after seeing it, and the teacher shows a fix only 3 times. Take the student\'s broken calls, let the teacher continue from the error, keep the runs that pass.','protects the 0.25','a few dollars to generate'],
+[0,'Keep only traces that run the example','Drop the 118 teacher traces that never ran the example test, so every trace teaches "check before you answer".','part of the 0.18','free'],
+[0,'Logic errors: reinforcement learning, later','Copying a teacher helps less with logic. Rewarding passed tests (course units 3 and 4) targets this.','up to +0.08','more GPU time'],
+[0,'Then rerun this pipeline on the trained model','The same three steps show which bars shrank and what is left.','measures it','about $0.25']];
+$('plan').innerHTML=P.map(p=>'<div class="pl'+(p[0]?' top':'')+'"><div><h3>'+p[1]+'</h3><p>'+p[2]+'</p></div><div class="num"><b>'+p[3]+'</b><span>'+p[4]+'</span></div></div>').join('');
+}
+</script></body></html>

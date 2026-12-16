@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SFT training settings explained</title>
+<meta name="claude:search" content="A visual, interactive explainer of supervised fine-tuning with TRL's SFTTrainer on 1,380 agent traces. Sliders for learning rate, epochs, batch size, max length, LoRA and data mix redraw the learning-rate curve, a grid of every trace and the cost. Big diagrams show the training flow, what each setting does, and how healthy and broken loss curves look.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#e9edf2);--mute:light-dark(#5f6975,#9aa5b1);--line:light-dark(#e3e7ec,#2a333d);--soft:light-dark(#f3f5f7,#182028);--y:#ffd84a;--yi:#101418;--red:light-dark(#d93025,#ff7b72);--code:light-dark(#f3f5f7,#0b0f13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 18px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:19px;margin:10px 0 2px;font-weight:800}
+p{margin:0 0 10px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:13px}
+code{font:13.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;font:13.5px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
+nav{display:flex;gap:4px;padding:8px max(5vw,16px);border-block:1px solid var(--line);overflow-x:auto;white-space:nowrap;background:var(--bg)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:14px;flex:none}nav a:hover{background:var(--soft)}
+html{scroll-padding-top:64px}
+.sim{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:32px;margin-top:20px}
+@media(max-width:860px){.sim{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:12px;align-content:start}
+.ctl label{display:grid;gap:2px;font-weight:700;font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px}.row b{font-weight:800}
+.tag{font:500 12px ui-monospace,Menlo,monospace;color:var(--mute)}
+input[type=range]{width:100%;height:30px;accent-color:var(--ink)}
+select{font:16px Manrope,sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.chk{display:flex!important;align-items:center;gap:10px}.chk input{width:22px;height:22px;flex:none}
+button{font:700 14px Manrope,sans-serif;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid #2f6fe4;outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border-top:3px solid var(--ink);padding-top:6px;font-size:13px}.kpi b{display:block;font-size:clamp(28px,3.4vw,42px);line-height:1.05;font-weight:800}
+.kpi.hot{background:var(--y);color:var(--yi);border-top-color:var(--yi);padding:6px 10px 8px}
+.cap{font-size:13px;font-weight:700;color:var(--mute);margin:18px 0 6px}
+svg{display:block;width:100%}
+#lrsvg{height:230px}
+#waffle{height:auto}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:6px}.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.notes{display:grid;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.notes li{padding:10px 12px;border-radius:8px;background:var(--soft);border-left:4px solid var(--mute);font-size:15px}.notes li.w{border-left-color:var(--red)}.notes li.g{border-left-color:#1b9e5a}
+details{margin-top:16px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.box{flex:1 1 140px;background:var(--soft);border-radius:14px;padding:16px 14px;position:relative}
+.box .n{font-size:13px;font-weight:800;color:var(--mute)}.box b{display:block;font-size:21px;line-height:1.15;margin:2px 0 6px}
+.box.k{background:var(--y);color:var(--yi)}.box.k .n{color:var(--yi);opacity:.7}
+.box code{font-size:12px;opacity:.85}
+.strip{display:flex;height:64px;border-radius:10px;overflow:hidden;margin-top:26px}
+.strip div{display:flex;align-items:flex-end;padding:6px;font-size:12px;font-weight:700;line-height:1.1;overflow:hidden}
+.strip .c{background:var(--soft);color:var(--mute);border-right:2px solid var(--bg)}.strip .t{background:var(--y);color:var(--yi);border-right:2px solid var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.card{background:var(--soft);border-radius:14px;padding:16px}
+.card svg{height:150px;margin:6px 0 8px}
+.card p{font-size:15px;margin:0}
+.card .who{font:600 12px ui-monospace,Menlo,monospace;color:var(--mute)}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:760px){.goals{grid-template-columns:minmax(0,1fr)}}
+.col{border-radius:14px;padding:18px}.col.d{background:var(--y);color:var(--yi)}.col.s{background:var(--soft)}
+.col h3{font-size:24px;margin:0 0 10px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);gap:8px;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:15px}
+.g b{font-weight:800}
+.bp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;list-style:none;padding:0;margin:0}
+.bp li{border-top:3px solid var(--ink);padding-top:8px;font-size:15px}.bp li b{display:block;font-size:18px;line-height:1.2;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-size:12px}
+.alt{background:var(--soft)}
+.tabs{display:flex;gap:4px;padding:10px max(5vw,16px);background:var(--ink);overflow-x:auto}
+.tabs a{color:var(--bg);text-decoration:none;font-weight:800;padding:10px 14px;border-radius:8px;flex:none}.tabs a.on{background:var(--y);color:var(--yi)}
+.trays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}@media(max-width:760px){.trays{grid-template-columns:minmax(0,1fr)}}
+.tray{border:3px solid var(--ink);border-radius:16px;padding:14px}.tray h3{margin:0 0 10px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px;align-items:center;font-size:13px;padding:4px 0}
+.tr .bar2{height:14px;background:var(--line);border-radius:3px;position:relative}.tr .bar2 i{position:absolute;left:0;top:0;bottom:0;background:var(--y);border-radius:3px}
+.sum3{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:stretch}.sum3 .ar{font-size:30px;font-weight:800;align-self:center}
+.wtrack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.wcell{background:var(--bg);border-radius:14px;padding:14px}.wcell .n{font-size:13px;font-weight:800;color:var(--mute)}.wcell b{display:block;font:800 clamp(24px,2.6vw,32px)/1.15 ui-monospace,Menlo,monospace;margin:4px 0}.wcell span:last-child{font-size:13px;color:var(--mute)}
+.wcell.k{background:var(--y);color:var(--yi)}.wcell.k span{color:var(--yi)!important}.pos{color:#c0392b}.neg{color:#1f6fd1}
+.mb{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;margin:8px 0;font-weight:700;font-size:14px}.mb .track{height:34px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}.mb .track i{position:absolute;top:0;bottom:0;left:0}.mb .track span{position:absolute;left:8px;top:7px;font-size:13px;font-weight:800;color:var(--bg);mix-blend-mode:normal}
+#lorasvg{height:auto}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.eq .t{background:var(--bg);border-radius:14px;padding:14px 16px;flex:1 1 140px}.eq .t b{display:block;font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:800}.eq .t span{font-size:13px;color:var(--mute)}
+.eq .t.k{background:var(--y);color:var(--yi)}.eq .t.k span{color:var(--yi)}
+.eq .op{font-size:30px;font-weight:800;flex:none}
+#epsvg{height:auto}
+.upd{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px}.upd .ar{font-size:28px;font-weight:800;align-self:center}
+.ub{flex:1 1 170px;background:var(--bg);border-radius:14px;padding:14px 16px}.ub b{display:block;font-size:clamp(24px,2.6vw,32px);line-height:1.1;font-weight:800}.ub span{font-size:13px;color:var(--mute)}
+.ub.k{background:var(--y);color:var(--yi)}.ub.k span{color:var(--yi)}.alt .card{background:var(--bg)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<div class="tabs" role="tablist"><a href="#top" data-p="sim">Simulator</a><a href="#accumulation" data-p="accumulation">Gradient accumulation</a><a href="#lora" data-p="lora">LoRA</a></div>
+<div id="pg-sim">
+
+<section class="band"><div class="in">
+<h1>Training Qwen3-1.7B on 1,380 teacher traces</h1>
+<p class="mute">Move a setting and watch the run change. Course settings are loaded.</p>
+<div class="sim">
+<div class="ctl">
+ <label><span class="row">Error-trace copies <b id="vBoost"></b></span><input type="range" id="boost" min="0" max="3" value="0"><span class="tag">edit the data</span></label>
+ <label><span class="row">Epochs <b id="vEp"></b></span><input type="range" id="ep" min="1" max="10" value="4"><span class="tag">--epochs</span></label>
+ <label><span class="row">Learning rate <b id="vLr"></b></span><input type="range" id="lr" min="0" max="8" value="2"><span class="tag">--learning-rate</span></label>
+ <label class="chk"><input type="checkbox" id="lora"><span>LoRA <span class="tag">--lora</span></span></label>
+ <label>Schedule<select id="sch"><option value="cosine">cosine</option><option value="linear">linear</option><option value="constant">constant</option></select><span class="tag">lr_scheduler_type</span></label>
+ <label><span class="row">Warmup <b id="vWu"></b></span><input type="range" id="wu" min="0" max="20" value="5"><span class="tag">warmup_steps</span></label>
+ <label><span class="row">Traces per batch <b id="vBs"></b></span><input type="range" id="bs" min="0" max="4" value="3"><span class="tag">per_device_train_batch_size</span></label>
+ <label><span class="row">Gradient accumulation <b id="vGa"></b></span><input type="range" id="ga" min="0" max="4" value="1"><span class="tag">gradient_accumulation_steps</span></label>
+ <label><span class="row">Max length <b id="vMl"></b></span><input type="range" id="ml" min="0" max="3" value="3"><span class="tag">max_length</span></label>
+ <label class="chk"><input type="checkbox" id="ao" checked><span>Learn only teacher turns <span class="tag">assistant_only_loss</span></span></label>
+ <button id="reset">Course settings</button>
+</div>
+<div>
+ <div class="kpis">
+  <div class="kpi hot">Weight updates<b id="kSteps"></b><span id="kStepsS"></span></div>
+  <div class="kpi">Traces per update<b id="kEff"></b></div>
+  <div class="kpi">Traces cut short<b id="kCut"></b></div>
+  <div class="kpi">Cost on A100<b id="kCost"></b><span id="kCostS"></span></div>
+ </div>
+ <div class="cap">Learning rate, update by update</div>
+ <svg id="lrsvg" role="img" aria-label="Learning rate over the run"></svg>
+ <div class="cap" id="wcap">Every trace in the training data</div>
+ <svg id="waffle" role="img" aria-label="One square per trace"></svg>
+ <div class="key"><span><i style="background:var(--line)"></i>solved first time or after a retry</span><span><i style="background:var(--y)"></i>shows an error being fixed</span><span><i style="background:var(--red)"></i>cut short by max length</span></div>
+ <ul class="notes" id="notes"></ul>
+ <details><summary>Command for these settings</summary><pre id="code"></pre></details>
+</div></div>
+<p class="small mute" style="margin-top:16px">Counts are from all 1,380 traces rendered with TRL 1.19's training template. Cost scales the course's 12-minute A100 run, so it's an estimate.</p>
+</div></section>
+
+<section class="band alt" id="math"><div class="in">
+<h2>Where <span id="mTot">174</span> comes from</h2>
+<div class="eq" id="eq"></div>
+<div class="cap" id="epcap">One epoch, drawn: each column is one weight update, each square one batch</div>
+<svg id="epsvg" role="img" aria-label="Batches grouped into weight updates for one epoch"></svg>
+<div class="cap" style="margin-top:34px">What one weight update does</div>
+<div class="upd">
+ <div class="ub"><b id="uTr">16 traces</b><span id="uTok">about 8,600 tokens</span></div><span class="ar">→</span>
+ <div class="ub"><b>1 loss</b><span>how wrong the model was on the teacher's tokens</span></div><span class="ar">→</span>
+ <div class="ub"><b id="uGr">1.7 billion</b><span>gradients, one per weight: which way to move it</span></div><span class="ar">→</span>
+ <div class="ub k"><b id="uW">all 1.7 billion</b><span id="uWs">weights nudged a tiny bit, all at once</span></div>
+</div>
+<p class="small mute" style="margin-top:14px">The GPU doesn't visit the weights one by one: each update is a few large matrix operations that change every weight together. So the run is <span id="uSum">174 updates, each changing all 1.7 billion weights</span>. With LoRA, the 1.7 billion stay frozen and only 17.4 million add-on weights (about 1%) change.</p>
+</div></section>
+
+<nav aria-label="Sections"><a href="#math">174, explained</a><a href="#flow">Flow</a><a href="#dials">Each setting</a><a href="#steer">Steering</a><a href="#curves">Loss curves</a><a href="#practice">Best practices</a></nav>
+
+<section class="band" id="flow"><div class="in">
+<h2>One training run</h2>
+<div class="flow">
+ <div class="box"><span class="n">1</span><b>Load 1,380 traces</b><code>load_dataset()</code></div>
+ <div class="box"><span class="n">2</span><b>Render with the chat template</b><code>apply_chat_template()</code></div>
+ <div class="box k"><span class="n">3</span><b>Mask: learn only the teacher</b><code>assistant_only_loss</code></div>
+ <div class="box"><span class="n">4</span><b>Shuffle, batch 8</b><code>data collator</code></div>
+ <div class="box"><span class="n">5</span><b>Predict every next token</b><code>model forward</code></div>
+ <div class="box k"><span class="n">6</span><b>Update weights, 174 times</b><code>AdamW + scheduler</code></div>
+ <div class="box"><span class="n">7</span><b>Push to the Hub</b><code>push_to_hub()</code></div>
+</div>
+<div class="cap" style="margin-top:34px">Step 3 on a real trace, token by token (the "shortest word" trace: 716 tokens, 142 learned)</div>
+<div class="strip" id="strip"></div>
+</div></section>
+
+<section class="band alt" id="dials"><div class="in">
+<h2>What each setting does</h2>
+<div class="cards" id="cards"></div>
+<details><summary>Full table of settings and defaults</summary><div style="overflow-x:auto"><table class="stack"><thead><tr><th>Setting</th><th>Course</th><th>TRL default</th><th>How to change</th></tr></thead><tbody id="tbl"></tbody></table></div></details>
+</div></section>
+
+<section class="band" id="steer"><div class="in">
+<h2>Want a different result? Change the data first</h2>
+<div class="goals">
+ <div class="col d"><h3>Change the data</h3><div id="gd"></div></div>
+ <div class="col s"><h3>Change the settings</h3><div id="gs"></div></div>
+</div>
+</div></section>
+
+<section class="band alt" id="curves"><div class="in">
+<h2>Read the loss curve</h2>
+<div class="cards" id="ccards"></div>
+<p class="small mute" style="margin-top:12px">"Healthy" uses the course's numbers. The other three are sketches of the shape to look for. A falling loss doesn't prove the model improved: only the evaluation job shows that.</p>
+</div></section>
+
+<section class="band" id="practice"><div class="in">
+<h2>Best practices</h2>
+<ul class="bp" id="bp"></ul>
+<details><summary>Code: add copies of the error traces</summary><pre id="boostcode">from datasets import concatenate_datasets
+
+def has_error(row):
+    return any(m["role"] == "tool" and ("Error" in (m["content"] or "") or "Traceback" in (m["content"] or ""))
+               for m in row["messages"])
+
+errors = dataset.filter(has_error)              # 65 traces
+dataset = concatenate_datasets([dataset] + [errors] * 3).shuffle(seed=0)</pre></details>
+</div></section>
+
+</div>
+<div id="pg-accumulation" hidden>
+<section class="band"><div class="in">
+<h1>Gradient accumulation: 16 traces, one update</h1>
+<p class="mute">16 real traces from our dataset. The GPU reads them 8 at a time, adds up what it learned, then changes the weights once.</p>
+<div class="trays" id="trays"></div>
+<div class="sum3">
+ <div class="ub"><b>Batch 1</b><span id="sb1"></span></div><span class="ar">+</span>
+ <div class="ub"><b>Batch 2</b><span id="sb2"></span></div><span class="ar">=</span>
+ <div class="ub k"><b>1 update</b><span>the weights change once, from all 16 traces</span></div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Follow one weight through the update</h2>
+<p class="small mute">Example numbers. The real values need the model running on a GPU; the steps and the sizes are the real ones.</p>
+<div class="wtrack">
+ <div class="wcell"><span class="n">The weight</span><b>0.02130</b><span>layer 14, one number out of 1.7 billion</span></div>
+ <div class="wcell"><span class="n">Batch 1 says</span><b class="pos">+0.00031</b><span>"increase the loss if you go up"</span></div>
+ <div class="wcell"><span class="n">Batch 2 says</span><b class="neg">−0.00012</b><span>pulls the other way</span></div>
+ <div class="wcell"><span class="n">Added together</span><b class="pos">+0.00019</b><span>the gradient for all 16 traces</span></div>
+ <div class="wcell k"><span class="n">After the update</span><b>0.02129</b><span>moved down by the learning rate, 0.00001</span></div>
+</div>
+<svg id="gbars" role="img" aria-label="The two batch gradients adding up" style="height:200px;margin-top:22px"></svg>
+<p class="small mute" style="margin-top:12px">Each batch's share is set by how many tokens it teaches. Here batch 2 counts more (<span id="shr"></span>) because it holds the long "lucky numbers" trace. Adam then moves the weight against the gradient's direction by about the learning rate. Every one of the 1.7 billion weights gets the same treatment in the same step.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Why not read all 16 at once?</h2>
+<p class="mute">Memory. The model's prediction for every token is a list of 151,936 scores, one per word in its vocabulary. For these real batches, padded to their longest trace:</p>
+<div id="membars"></div>
+<p class="small mute">Logits alone, in 32-bit. The real peak is higher, with the rest of the activations on top. The 27 GB is the weights, their gradients and Adam's two values per weight.</p>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Why 2? Is it the best value?</h2>
+<div class="cards">
+ <div class="card"><h3>The target is 16 traces per update</h3><svg viewBox="0 0 300 150"><g id="why1"></g></svg><p>The course picked 16. Accumulation is just how it gets there: 8 fit easily, 8 × 2 = 16.</p></div>
+ <div class="card"><h3>Same result as 16 at once</h3><svg viewBox="0 0 300 150"><rect x="20" y="30" width="110" height="90" rx="8" fill="var(--ink)"/><text x="75" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="var(--bg)">8 + 8</text><text x="150" y="82" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">=</text><rect x="170" y="30" width="110" height="90" rx="8" fill="var(--y)"/><text x="225" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="var(--yi)">16</text></svg><p>The trainer counts tokens across both batches, so the update matches one batch of 16. Only memory and speed differ.</p></div>
+ <div class="card"><h3>Not tuned, a sensible default</h3><svg viewBox="0 0 300 150" id="why3"></svg><p>The course didn't search for the best value. Fewer traces per update means more, noisier updates; more means fewer, smoother ones. 16 is a common size for a small dataset.</p></div>
+ <div class="card"><h3>When to change it</h3><svg viewBox="0 0 300 150"><rect x="20" y="20" width="260" height="34" rx="6" fill="var(--soft)" stroke="var(--line)"/><text x="30" y="42" font-size="13" font-weight="700" fill="var(--ink)">Out of memory → batch 4 × accumulation 4</text><rect x="20" y="66" width="260" height="34" rx="6" fill="var(--soft)" stroke="var(--line)"/><text x="30" y="88" font-size="13" font-weight="700" fill="var(--ink)">Want 32 per update → 8 × 4</text><rect x="20" y="112" width="260" height="34" rx="6" fill="var(--y)"/><text x="30" y="134" font-size="13" font-weight="700" fill="var(--yi)">Plenty of memory → 16 × 1, a bit faster</text></svg><p>Keep batch × accumulation fixed when you only need memory. Change the product only when you mean to change the training.</p></div>
+</div>
+</div></section>
+</div>
+
+<div id="pg-lora" hidden>
+<section class="band"><div class="in">
+<h1>LoRA: freeze the big matrix, train two thin ones</h1>
+<p class="mute">One real matrix of Qwen3-1.7B: the attention "query" matrix of layer 14, 2,048 × 2,048. Drawn to scale.</p>
+<svg id="lorasvg" role="img" aria-label="A frozen 2048 by 2048 matrix and two thin LoRA matrices drawn to scale"></svg>
+<div class="eq" style="margin-top:20px">
+ <div class="t"><b>4,194,304</b><span>weights in this matrix, frozen</span></div>
+ <div class="t k"><b>65,536</b><span>LoRA weights trained: B (2,048 × 16) and A (16 × 2,048), 1.6%</span></div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Follow one weight: W[0,0] in that matrix</h2>
+<p class="small mute">Example numbers, with the real sizes, the real starting rule (A random, B zero) and the real learning rate.</p>
+<div class="wtrack">
+ <div class="wcell"><span class="n">Frozen weight</span><b>0.03710</b><span>never changes during LoRA training</span></div>
+ <div class="wcell"><span class="n">Before training</span><b>+ 0</b><span>B starts at zero, so B × A adds nothing: the model is exactly the base model</span></div>
+ <div class="wcell"><span class="n">After update 1</span><b id="lw1"></b><span>B moved by the learning rate (0.0001); A is still the same random numbers</span></div>
+ <div class="wcell k"><span class="n">Weight the model uses</span><b id="lw2"></b><span>0.03710 + 2 × (row 0 of B · column 0 of A)</span></div>
+</div>
+<div class="cap" style="margin-top:26px">How the extra amount is built: 16 pairs, multiplied and added</div>
+<svg id="pairs" role="img" aria-label="Sixteen B and A values multiplied" style="height:220px"></svg>
+<p class="small mute">The 2 is lora_alpha ÷ r = 32 ÷ 16. Full fine-tuning would move this same weight directly by up to 0.00001 per update. LoRA moves it less here, but only through 16 numbers per row and column, so all 4 million weights change together in a coordinated way.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>The whole model</h2>
+<div class="cards">
+ <div class="card"><h3>Where the add-ons go</h3><svg viewBox="0 0 300 150" id="layers"></svg><p>28 layers × 7 matrices each. Every one gets its own B and A ("all-linear").</p></div>
+ <div class="card"><h3>What gets trained</h3><svg viewBox="0 0 300 150"><rect x="10" y="20" width="280" height="80" rx="6" fill="var(--line)"/><rect x="10" y="20" width="3" height="80" fill="var(--y)"/><text x="20" y="66" font-size="14" font-weight="800" fill="var(--ink)">1.7 billion frozen</text><text x="10" y="130" font-size="14" font-weight="800" fill="var(--ink)">17.4 million trained (1%)</text><rect x="210" y="117" width="3" height="16" fill="var(--y)"/></svg><p>The yellow sliver is to scale.</p></div>
+ <div class="card"><h3>Memory</h3><svg viewBox="0 0 300 150"><rect x="10" y="30" width="270" height="34" fill="var(--ink)"/><text x="16" y="52" font-size="13" font-weight="800" fill="var(--bg)">Full: about 27 GB</text><rect x="10" y="86" width="70" height="34" fill="var(--y)"/><text x="88" y="108" font-size="13" font-weight="800" fill="var(--ink)">LoRA: about 7 GB</text></svg><p>No gradients or Adam values for the frozen 1.7 billion. Activations come on top of both.</p></div>
+ <div class="card"><h3>At the end: merge</h3><svg viewBox="0 0 300 150"><rect x="10" y="35" width="80" height="80" fill="var(--line)"/><text x="100" y="82" font-size="22" font-weight="800" fill="var(--ink)">+</text><rect x="120" y="35" width="4" height="80" fill="var(--y)"/><rect x="128" y="35" width="40" height="4" fill="var(--y)"/><text x="182" y="82" font-size="22" font-weight="800" fill="var(--ink)">=</text><rect x="205" y="35" width="80" height="80" fill="var(--y)" opacity=".8"/></svg><p>--lora runs merge_and_unload(): W + 2 × B × A becomes one normal matrix, so vLLM serves it like any model.</p></div>
+</div>
+<div class="eq" style="margin-top:24px">
+ <div class="t"><b>+0.154</b><span>LoRA gain over the base model, course run (learning rate 1e-4)</span></div>
+ <div class="t k"><b>+0.239</b><span>full fine-tuning gain, same traces</span></div>
+</div>
+</div></section>
+</div>
+<script>
+{
+const LEN=[383,385,438,448,428,432,424,430,432,420,436,632,441,664,680,684,486,991,511,522,510,549,550,509,1241,505,502,468,519,1251,480,431,493,462,542,559,534,1438,430,467,624,467,570,484,483,529,573,443,492,506,459,483,492,497,573,548,563,598,633,387,548,651,960,390,544,534,547,850,382,388,1119,458,424,729,442,459,447,447,491,445,455,437,506,514,431,434,641,3587,439,544,605,463,522,604,450,475,466,483,486,431,470,481,949,1286,1118,528,620,1122,659,585,1176,531,506,515,563,438,449,444,1490,509,517,488,488,411,439,399,1179,423,587,523,492,582,524,517,490,481,467,446,518,523,525,475,554,464,568,454,472,501,462,516,517,533,526,512,511,545,451,438,452,495,448,453,460,403,411,399,542,468,586,538,544,458,436,455,504,482,432,429,506,507,493,513,485,558,1185,527,937,592,532,563,592,515,498,477,451,534,387,395,394,446,502,391,456,458,448,458,523,450,439,461,464,410,413,413,414,427,416,431,435,448,427,424,422,428,495,497,506,479,499,784,392,806,402,386,397,420,492,487,442,442,435,461,490,454,584,503,502,501,502,502,527,476,475,496,723,423,497,501,495,489,519,540,551,567,452,399,421,440,432,485,625,556,602,623,578,499,520,634,644,444,577,752,819,465,641,856,631,1212,483,617,461,460,1594,451,454,627,1356,503,1092,474,711,711,621,654,724,614,576,495,477,507,483,467,467,474,484,487,498,496,481,448,580,454,562,562,552,568,520,491,555,384,441,449,715,1033,712,439,457,584,459,452,586,630,665,487,504,497,406,491,439,417,410,454,462,452,489,454,408,394,518,433,485,450,450,480,424,489,511,505,532,512,540,1303,1375,590,598,591,499,573,576,427,706,445,615,441,459,458,450,460,504,465,447,511,503,537,450,485,487,471,461,488,497,440,458,448,463,473,583,452,591,524,513,610,456,594,1514,447,464,565,1854,458,482,479,600,487,465,505,578,504,590,532,608,479,465,481,432,434,900,480,1858,454,467,482,525,437,409,528,419,503,434,460,522,413,418,500,1378,417,423,861,543,558,589,639,426,483,709,528,721,535,633,529,729,778,965,524,469,481,448,463,445,571,465,507,3816,602,540,611,543,547,627,446,501,510,496,507,636,480,639,644,685,490,438,514,478,486,547,445,447,444,475,497,416,431,495,422,417,545,495,530,483,531,571,499,493,505,667,426,442,463,493,516,485,447,476,486,441,456,495,461,489,481,497,478,550,457,467,472,484,569,477,588,666,652,662,628,637,713,704,680,461,480,488,467,497,624,483,441,507,560,502,506,476,688,460,434,719,439,493,495,489,490,383,477,514,494,407,412,419,438,1061,444,443,436,460,463,469,469,472,471,1579,510,519,465,428,531,451,441,569,432,594,386,395,453,1166,440,439,428,475,430,382,387,400,401,1153,437,428,467,467,472,499,592,490,478,448,985,442,588,493,408,495,500,504,474,421,480,482,489,436,415,443,423,426,434,442,444,504,442,483,443,458,440,461,423,417,431,373,367,465,371,374,424,955,450,409,411,481,417,447,570,421,422,421,419,687,708,596,598,624,750,618,615,491,643,592,526,413,415,679,512,461,474,665,498,522,493,491,486,546,461,472,468,484,500,436,537,555,510,564,517,514,463,493,472,494,479,452,486,460,470,466,471,480,468,406,419,408,477,481,421,404,420,446,441,457,447,709,780,688,1152,563,601,571,489,568,505,505,584,490,521,541,511,421,599,470,431,518,604,618,589,529,406,407,422,428,411,410,425,451,689,446,477,469,514,915,473,536,544,525,412,411,421,435,442,452,475,525,570,511,495,528,590,637,583,553,484,512,489,497,497,468,469,491,867,493,722,552,502,928,489,548,458,463,532,523,486,548,569,617,649,496,506,511,595,481,570,557,671,443,494,493,538,462,538,587,593,511,629,581,512,450,545,463,439,453,440,445,444,488,449,516,396,433,401,488,444,457,464,784,523,462,456,516,493,535,522,488,551,543,552,555,591,519,957,535,533,446,540,435,403,411,411,523,447,413,474,552,1009,406,622,435,606,624,411,676,510,550,672,637,396,715,427,405,394,387,466,466,482,478,518,486,569,520,1205,1057,420,582,556,434,541,621,652,421,603,438,2142,1210,533,545,552,580,1097,489,1165,548,502,539,385,609,637,405,441,678,411,439,465,535,505,590,613,491,664,503,491,425,448,471,571,469,582,651,653,396,395,391,398,465,500,1603,546,484,554,508,433,406,420,426,526,528,403,390,1042,417,450,456,507,452,640,483,688,717,742,2899,471,448,516,497,541,463,458,458,452,433,430,416,489,483,445,500,423,435,519,440,489,501,401,460,548,427,452,449,403,591,592,596,448,465,596,455,468,470,698,474,708,819,523,488,799,458,467,599,599,592,632,418,438,448,447,478,487,471,514,422,397,716,406,453,502,490,533,461,471,640,624,514,497,644,656,619,538,547,674,506,466,461,431,484,454,450,777,443,459,496,411,431,414,454,438,441,445,444,506,554,552,559,439,586,516,541,444,563,443,384,385,629,562,408,412,460,517,491,478,475,539,388,398,395,394,653,445,439,436,391,471,455,391,465,466,622,570,574,602,463,525,425,536,527,579,583,600,427,433,446,414,417,452,453,388,3285,430,388,395,456,463,480,495,762,557,760,594,589,582,821,801,464,467,505,502,495,545,552,501,529,424,426,433,588,414,469,471,588,472,629,450,480,1081,452,490,496,478,482,480,474,480,522,862,838,886,530,913,464,434,492,487,897,1167,473,456,418,430,430,419,489,535,543,510,507,541,445,546,564,530,586,615,568,473,487,491,470,573,415,625,412,428,428,471,427,453,476,458,1078,469,465,461,405,412,407,553,493,454,508,498,503,509,564,513,557,445,510,490,524,486,560,580,453,452,401,437,396,399,389,408,466,479,484,502,389,406,405,841,458,449,390,444,449,440,450,425,531,486,484,510,487,491,486,531,505,487,502,513,550,538,440,516,482,488,468,515,690,712,778,721,529,546,391,393,564,385,460,436,456,490,581,536,482,484,539,495,563,633,611,634,564,562,482,460,484,455,494,466,432,444,430,445,460,476,477,494,478,476,480,507,480,536,544,499,469,550,424,462,483,450,443,464,731,400,454,476,402,453,401,737],AS=[81,83,96,107,125,129,121,127,116,104,120,291,125,324,333,338,132,401,157,185,178,210,210,196,571,164,166,132,143,375,144,104,115,135,166,197,172,600,103,140,198,124,183,141,144,150,186,119,129,142,135,147,156,161,198,167,182,238,252,85,175,305,365,88,171,161,144,485,80,86,524,105,110,383,128,146,110,110,174,108,118,125,189,197,119,122,285,1928,127,185,200,137,157,199,124,139,145,167,165,118,149,129,359,427,269,174,233,273,272,220,502,176,197,161,209,122,133,128,631,170,178,149,149,106,134,94,526,118,224,208,177,219,167,179,152,143,115,95,179,185,186,168,215,112,233,147,164,149,155,164,161,181,174,156,155,194,114,117,132,175,127,132,139,81,106,94,183,125,189,184,190,108,126,106,184,135,125,122,186,187,157,171,178,177,344,146,349,227,158,194,201,196,190,169,134,203,90,92,91,129,147,88,144,126,133,143,208,143,132,154,157,103,106,106,107,116,105,120,124,137,116,113,83,117,133,134,143,120,139,196,88,217,98,82,93,82,133,126,121,128,121,147,145,147,185,144,143,143,142,150,220,164,163,184,307,92,152,191,150,137,174,235,202,218,144,95,107,136,132,142,225,185,242,263,207,149,170,244,254,97,267,139,203,135,210,242,200,547,153,226,131,130,659,128,131,206,727,137,432,147,293,293,196,239,306,199,191,154,136,166,142,146,152,153,163,140,151,149,134,129,233,135,189,189,179,195,186,151,215,80,98,107,151,411,361,115,132,201,134,128,213,257,282,170,187,180,94,174,127,105,98,125,133,109,153,125,104,90,174,110,122,127,127,132,117,140,162,148,158,155,184,440,433,209,219,210,150,224,229,114,319,132,226,128,146,127,119,129,170,137,126,144,175,202,129,126,126,150,139,127,137,120,138,128,143,149,206,133,214,160,189,233,137,219,899,127,145,241,970,142,166,168,220,171,151,195,236,199,248,222,268,165,151,132,123,125,321,166,1243,145,113,140,143,130,102,147,112,197,127,134,157,96,101,174,438,100,112,266,189,204,235,250,120,153,336,135,387,170,236,164,395,404,406,131,140,113,119,134,138,231,158,161,2397,279,154,288,157,201,304,134,178,187,173,184,216,173,254,259,300,183,125,207,165,173,196,122,139,136,167,172,110,125,170,116,111,152,194,171,163,172,178,179,173,185,366,115,136,152,142,171,180,130,171,181,124,139,135,141,176,161,177,162,194,142,146,151,168,217,156,203,274,255,265,243,257,276,284,275,151,175,178,155,187,219,171,129,192,248,181,185,155,355,146,120,393,125,155,186,175,176,79,160,200,182,103,108,120,127,674,133,132,125,125,128,140,138,137,157,453,153,162,153,103,152,126,116,167,107,221,78,87,139,529,93,125,114,161,122,77,82,95,96,570,132,114,156,156,122,150,245,142,126,135,330,129,193,144,97,146,151,155,159,110,165,172,174,125,104,123,103,106,114,116,118,138,116,156,115,130,112,133,106,100,114,75,69,109,73,76,117,359,143,97,99,174,105,136,205,117,118,117,115,322,343,216,218,244,385,238,267,187,298,243,218,100,102,354,151,109,121,363,176,160,125,124,118,180,128,139,135,151,177,98,220,238,186,247,193,190,125,132,151,142,127,140,134,153,163,153,151,167,148,97,110,99,157,161,112,95,111,137,132,149,139,329,204,347,313,180,223,188,170,189,183,187,225,168,199,190,184,113,277,162,123,204,211,296,236,221,91,92,107,113,101,100,115,141,322,132,163,155,206,571,159,228,236,217,101,100,110,124,133,143,166,167,192,202,137,170,171,202,203,174,149,172,149,157,142,128,154,154,303,153,280,173,189,304,177,193,133,141,215,158,159,217,238,286,318,134,161,149,211,173,262,249,367,132,153,152,158,135,157,204,214,161,231,247,162,109,157,123,138,142,129,134,133,160,121,194,96,129,101,160,106,153,160,177,219,135,137,190,172,209,201,167,230,181,191,194,230,198,367,214,221,123,228,112,96,104,104,211,124,106,155,240,402,95,209,124,218,216,100,286,187,187,282,228,93,267,116,102,91,84,134,134,150,146,154,137,203,171,481,471,108,171,185,122,170,284,277,109,191,126,940,618,198,210,217,245,491,181,565,240,194,192,78,215,244,98,94,306,110,130,139,163,196,224,208,154,291,166,154,106,144,167,234,165,247,277,319,93,92,88,101,153,188,867,201,168,209,154,127,100,114,120,169,155,99,86,336,97,124,130,163,126,312,160,360,395,414,1470,145,121,150,171,176,136,131,137,98,124,116,102,136,131,131,170,115,124,184,129,139,171,88,108,213,114,99,145,99,224,208,229,144,161,229,134,152,155,325,153,373,445,151,162,453,126,135,188,228,215,231,103,122,132,131,142,151,135,139,115,90,142,99,124,133,122,164,135,145,255,239,166,171,259,271,247,178,187,302,193,153,129,116,153,139,145,192,138,154,191,102,122,105,129,129,108,112,111,175,251,249,262,126,283,214,233,137,255,130,78,79,321,249,102,112,154,134,134,134,130,182,84,94,91,90,278,119,117,114,87,133,111,87,125,158,260,207,213,241,155,217,101,180,171,196,200,224,103,109,122,100,103,138,139,87,1885,91,87,94,138,145,162,177,406,219,404,256,251,246,465,445,151,154,192,189,159,209,216,152,193,115,117,124,269,105,139,141,269,142,310,130,150,493,132,170,136,138,142,140,134,150,196,313,327,335,200,363,158,128,186,181,298,507,141,124,108,126,120,109,144,190,198,200,197,231,141,207,225,159,247,259,235,138,152,156,135,255,103,307,100,116,112,121,111,136,120,102,420,153,149,145,103,110,105,197,175,152,190,180,170,176,191,171,185,130,152,135,182,131,207,209,138,137,91,122,86,89,85,98,161,168,179,192,85,102,101,259,132,123,86,118,108,97,124,105,148,142,140,166,162,166,141,168,160,161,157,168,229,217,130,195,172,178,158,171,246,268,294,277,190,196,88,90,214,82,152,94,148,182,241,193,179,181,197,115,202,231,209,232,184,183,142,126,144,121,148,132,118,130,116,109,124,157,140,175,141,139,143,174,165,208,211,184,148,235,118,156,177,144,135,115,397,92,143,127,94,145,93,397],ER=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,1,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,0,1,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],RUNS=[[0,284,"Tool list + task"],[1,53,"Teacher: code"],[0,267,"Python's error"],[1,54,"Teacher: fix"],[0,23,"Python: OK"],[1,35,"Teacher: reply"]];
+const N0=LEN.length,ERRN=ER.reduce((a,b)=>a+b,0);
+const LRS=[2e-6,5e-6,1e-5,2e-5,5e-5,1e-4,2e-4,5e-4,1e-3],BSS=[1,2,4,8,16],GAS=[1,2,4,8,16],MLS=[512,1024,2048,4096],BOOST=[1,2,4,8];
+const $=id=>document.getElementById(id);
+const fl=x=>{const e=Math.floor(Math.log10(x)),m=+(x/10**e).toFixed(1);return m+'e'+e};
+const C={boost:0,ep:4,lr:2,lora:false,sch:'cosine',wu:5,bs:3,ga:1,ml:3,ao:true};
+const rd=()=>({boost:+$('boost').value,ep:+$('ep').value/2,lr:+$('lr').value,lora:$('lora').checked,sch:$('sch').value,wu:+$('wu').value,bs:+$('bs').value,ga:+$('ga').value,ml:+$('ml').value,ao:$('ao').checked});
+const lrAt=(s,t,w,p,k)=>{if(s<w)return p*(s+1)/Math.max(w,1);const f=(s-w)/Math.max(t-w,1);return k==='cosine'?p*.5*(1+Math.cos(Math.PI*f)):k==='linear'?p*(1-f):p};
+const cs=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function drawLr(t,w,p,k){const s=$('lrsvg'),W=s.clientWidth||600,H=230,P=30;let d='',a='';const n=Math.min(t,400);for(let i=0;i<=n;i++){const st=Math.round(i*(t-1)/Math.max(n,1)),x=P+(i/Math.max(n,1))*(W-2*P),y=H-P-(lrAt(st,t,w,p,k)/p)*(H-2*P-10);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
+a=d+'L'+(W-P)+' '+(H-P)+'L'+P+' '+(H-P)+'Z';
+s.setAttribute('viewBox','0 0 '+W+' '+H);
+s.innerHTML='<path d="'+a+'" fill="var(--y)" opacity=".55"/><path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="3"/><line x1="'+P+'" x2="'+(W-P)+'" y1="'+(H-P)+'" y2="'+(H-P)+'" stroke="var(--ink)" opacity=".3"/><text x="'+P+'" y="16" font-size="13" font-weight="700" fill="var(--ink)">peak '+fl(p)+'</text><text x="'+P+'" y="'+(H-8)+'" font-size="13" fill="var(--mute)">update 1</text><text x="'+(W-P)+'" y="'+(H-8)+'" font-size="13" text-anchor="end" fill="var(--mute)">update '+t+'</text>'}
+function drawWaffle(boost,ml){const s=$('waffle'),W=s.clientWidth||600,items=[];for(let i=0;i<N0;i++){const c=LEN[i]>ml?'var(--red)':ER[i]?'var(--y)':'var(--line)';items.push(c);if(ER[i])for(let k=1;k<boost;k++)items.push(LEN[i]>ml?'var(--red)':'var(--y)')}
+items.sort((a,b)=>(a==='var(--line)')-(b==='var(--line)'));
+const cols=Math.max(20,Math.floor(W/11)),sz=W/cols,rows=Math.ceil(items.length/cols),H=rows*sz;
+s.setAttribute('viewBox','0 0 '+W+' '+H);s.style.height=H+'px';
+s.innerHTML=items.map((c,i)=>'<rect x="'+((i%cols)*sz+1).toFixed(1)+'" y="'+(Math.floor(i/cols)*sz+1).toFixed(1)+'" width="'+(sz-2).toFixed(1)+'" height="'+(sz-2).toFixed(1)+'" rx="1.5" fill="'+c+'"/>').join('');
+$('wcap').textContent='Every trace in the training data: '+items.length.toLocaleString()+' squares'}
+function drawMath(N,bs,ga,ep,per,tot,lora){const nb=Math.ceil(N/bs),last=N-(nb-1)*bs,lastU=nb-(per-1)*ga,fmt=x=>x.toLocaleString();
+const T=(v,s,k)=>'<div class="t'+(k?' k':'')+'"><b>'+v+'</b><span>'+s+'</span></div>',O=o=>'<span class="op">'+o+'</span>';
+$('eq').innerHTML=T(fmt(N),'traces')+O('÷')+T(bs,'traces per batch')+O('=')+T(fmt(nb),'batches per epoch'+(last<bs?' (the last has '+last+')':''))+O('÷')+T(ga,'batches per update')+O('=')+T(per,'updates per epoch'+(lastU<ga?' (the last uses '+lastU+' batch'+(lastU>1?'es':'')+')':''))+O('×')+T(ep,ep===1?'epoch':'epochs')+O('=')+T(fmt(tot),'weight updates',1);
+$('mTot').textContent=fmt(tot);
+const s=$('epsvg'),W=s.clientWidth||900,cw=Math.max(3,W/per),bh=Math.min(40,Math.max(4,160/ga)),gap=cw>6?1.5:.5,H=ga*bh+4;
+let r='';for(let u=0;u<per;u++){const k=u===per-1?lastU:ga;for(let b=0;b<k;b++){const full=!(u===per-1&&b===k-1&&last<bs);r+='<rect x="'+(u*cw+gap).toFixed(1)+'" y="'+(H-(b+1)*bh).toFixed(1)+'" width="'+(cw-2*gap).toFixed(1)+'" height="'+(bh-gap).toFixed(1)+'" fill="'+(full?'var(--ink)':'var(--y)')+'"/>'}}
+s.setAttribute('viewBox','0 0 '+W+' '+H);s.style.height=H+'px';s.innerHTML=r;
+$('epcap').textContent='One epoch, drawn: '+per+' columns = '+per+' weight updates, each made of '+ga+' batch'+(ga>1?'es':'')+' of '+bs+' traces (yellow: the smaller last batch). Training repeats this '+ep+(ep===1?' time.':' times.');
+const tr=bs*ga;$('uTr').textContent=tr+' trace'+(tr>1?'s':'');$('uTok').textContent='about '+fmt(Math.round(tr*537/100)*100)+' tokens (537 per trace on average)';
+$('uGr').textContent=lora?'17.4 million':'1.7 billion';$('uW').textContent=lora?'17.4 million':'all 1.7 billion';$('uWs').textContent=lora?'add-on weights nudged; the 1.7 billion stay frozen':'weights nudged a tiny bit, all at once';
+$('uSum').textContent=fmt(tot)+' updates, each changing '+(lora?'17.4 million add-on weights':'all 1.7 billion weights')}
+function render(){const s=rd(),boost=BOOST[s.boost],lr=LRS[s.lr],bs=BSS[s.bs],ga=GAS[s.ga],ml=MLS[s.ml];
+$('vBoost').textContent=boost+'x';$('vEp').textContent=s.ep;$('vLr').textContent=fl(lr);$('vWu').textContent=s.wu+'%';$('vBs').textContent=bs;$('vGa').textContent=ga;$('vMl').textContent=ml.toLocaleString();
+const N=N0+ERRN*(boost-1),eff=bs*ga,per=Math.ceil(Math.ceil(N/bs)/ga),tot=Math.max(1,Math.ceil(per*s.ep)),wu=Math.ceil(tot*s.wu/100);
+let cut=0;for(let i=0;i<N0;i++)if(LEN[i]>ml)cut+=ER[i]?boost:1;
+$('kSteps').textContent=tot;$('kStepsS').textContent=per+' per epoch';$('kEff').textContent=eff;$('kCut').textContent=cut;
+const mins=7+5*(s.ep*N)/(2*N0)*(s.lora?.8:1);$('kCost').textContent='$'+(mins/60*2.5).toFixed(2);$('kCostS').textContent='about '+Math.round(mins)+' min';
+drawLr(tot,wu,lr,s.sch);drawWaffle(boost,ml);drawMath(N,bs,ga,s.ep,per,tot,s.lora);
+const n=[],W=t=>n.push(['w',t]),I=t=>n.push(['',t]);
+if(!s.lora&&lr>=5e-5)W('Too high for full fine-tuning: loss spikes, and the model may forget what it knew.');
+if(!s.lora&&lr<=2e-6)W('Too low: the weights barely move in '+tot+' updates.');
+if(s.lora&&lr<=2e-5)W('LoRA needs about 10x the learning rate (course: 1e-4). At this rate it barely learns.');
+if(s.lora&&lr>=5e-4)W('High even for LoRA. Watch for spikes.');
+if(s.lora)I('LoRA in the course: +0.15 over the base model, against +0.24 for full training. Needs about 7 GB of weights instead of 27 GB.');
+if(s.ep>=4)W('Each easy problem is seen up to '+4*s.ep+' times. The model starts memorizing.');
+if(s.ep===1)I('Half the training cost. The course hasn\'t tested one epoch against two.');
+if(cut>0)W(cut+' traces lose their ending, so the model learns less about when to stop.');
+if(!s.ao)W('The loss now also counts the task and Python\'s output, 66% of tokens the model never writes.');
+if(bs>=16&&!s.lora)W('16 per batch may run out of memory. Raise gradient accumulation instead.');
+if(eff>=64)I('Only '+tot+' updates. Each is smooth, but there are few of them.');
+if(s.wu===0&&lr>=2e-5)W('No warmup at this rate: the first updates are the riskiest.');
+if(s.sch==='constant')I('The rate never falls, so the final weights are noisier.');
+if(boost>1)I('Error recovery is now '+(100*ERRN*boost/N).toFixed(1)+'% of the data, up from 4.7%. They are identical copies, so check the evaluation.');
+const same=s.boost===0&&s.ep===2&&s.lr===2&&!s.lora&&s.sch==='cosine'&&s.wu===5&&s.bs===3&&s.ga===1&&s.ml===3&&s.ao;
+if(same)n.push(['g','Course settings: loss near 0.18 at the end, about +0.24 over the base model\'s 0.49.']);
+$('notes').innerHTML=n.map(([c,t])=>'<li class="'+c+'">'+t+'</li>').join('');
+const f=[];if(s.ep!==2)f.push('  --epochs '+s.ep+' \\');if(s.lr!==(s.lora?5:2))f.push('  --learning-rate '+fl(lr)+' \\');if(s.lora)f.push('  --lora \\');
+const e=[];if(s.sch!=='cosine')e.push('lr_scheduler_type="'+s.sch+'"');if(s.wu!==5)e.push('warmup_steps='+s.wu/100);if(s.bs!==3)e.push('per_device_train_batch_size='+bs);if(s.ga!==1)e.push('gradient_accumulation_steps='+ga);if(s.ml!==3)e.push('max_length='+ml);if(!s.ao)e.push('assistant_only_loss=False');
+let c='hf jobs uv run --flavor a100-large --timeout 1h -s HF_TOKEN \\\n  '+(e.length||boost>1?'my_train_sft.py':'scripts/unit2/train_sft.py')+' \\\n  --dataset training-agents-course/mbpp-teacher-traces \\\n'+f.join('\n')+(f.length?'\n':'')+'  --push-to YOU/qwen3-1.7b-sft-NAME --run-name NAME \\\n  --trackio-space-id YOU/training-agents-course-trackio';
+if(e.length)c+='\n\n# in my_train_sft.py, inside SFTConfig(...):\n'+e.map(x=>'    '+x+',').join('\n');
+if(boost>1)c+='\n# and after load_dataset(...): add [errors] * '+(boost-1)+' (code at the bottom of the page)';
+$('code').textContent=c}
+
+const tot=RUNS.reduce((a,r)=>a+r[1],0);
+$('strip').innerHTML=RUNS.map(r=>'<div class="'+(r[0]?'t':'c')+'" style="flex:'+r[1]+'" title="'+r[2]+': '+r[1]+' tokens">'+r[2]+'</div>').join('');
+
+const V='0 0 300 150',pth=(pts,st)=>'<path d="'+pts.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join('')+'" fill="none" '+st+'/>';
+const ax='<line x1="10" y1="140" x2="292" y2="140" stroke="var(--ink)" opacity=".25"/>';
+const lbl=(x,y,t,c)=>'<text x="'+x+'" y="'+y+'" font-size="13" font-weight="800" fill="'+(c||'var(--ink)')+'">'+t+'</text>';
+const curve=(f,n=60,x0=10,x1=290)=>Array.from({length:n+1},(_,i)=>{const u=i/n;return[(x0+u*(x1-x0)).toFixed(1),(f(u)).toFixed(1)]});
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647-.5;
+const Y='stroke="var(--ink)" stroke-width="3"',G='stroke="var(--mute)" stroke-width="2.5" stroke-dasharray="5 5"',YY='stroke="#c9a200" stroke-width="3"';
+const histo=(()=>{const b=new Array(28).fill(0);for(const l of LEN)b[Math.min(27,Math.floor(l/150))]++;const m=Math.max(...b);return b.map((v,i)=>'<rect x="'+(10+i*10)+'" y="'+(140-Math.max(1,v/m*120))+'" width="8" height="'+Math.max(1,v/m*120)+'" fill="'+(i*150>=1024?'var(--red)':'var(--ink)')+'"/>').join('')+'<line x1="'+(10+1024/15)+'" y1="10" x2="'+(10+1024/15)+'" y2="140" stroke="var(--red)" stroke-width="2"/>'+lbl(10+1024/15+4,24,'1,024: cuts 42','var(--red)')+lbl(220,24,'longest 3,816')})();
+const CARDS=[
+['Learning rate','--learning-rate · course 1e-5',ax+pth(curve(u=>20+120*(1-u*.35)),G)+lbl(200,40,'too low','var(--mute)')+pth(curve(u=>140-120*(1-Math.exp(-u*9))+(u>.15?rnd()*30*(u<.7):0)),YY)+lbl(150,85,'too high'),'Size of each update. Too low barely learns; too high spikes and forgets. LoRA needs about 1e-4.'],
+['Epochs','--epochs · course 2',ax+pth(curve(u=>{const e=u*5;return 140-115*(1-Math.exp(-e*4))-Math.floor(e)*4.5},100),Y)+'<line x1="66" y1="10" x2="66" y2="140" stroke="var(--mute)" stroke-dasharray="3 4"/><line x1="122" y1="10" x2="122" y2="140" stroke="var(--mute)" stroke-dasharray="3 4"/>'+lbl(70,24,'course stops')+lbl(200,118,'memorizing','var(--red)'),'Passes over the data. Each new pass steps the loss down; past a few, the model memorizes.'],
+['Schedule','lr_scheduler_type · course cosine',ax+pth(curve(u=>140-120*.5*(1+Math.cos(Math.PI*u))),Y)+pth(curve(u=>140-120*(1-u)),G)+pth([[10,22],[290,22]],'stroke="#c9a200" stroke-width="3"')+lbl(200,16,'constant')+lbl(28,70,'linear','var(--mute)')+lbl(170,128,'cosine'),'How the learning rate falls. Cosine eases off at the end; constant never does.'],
+['Warmup','warmup_steps · course 5%',ax+pth([[10,140],[40,20],[290,20]],Y)+pth([[10,20],[290,20]],G)+lbl(46,40,'5% ramp')+lbl(200,14,'no warmup','var(--mute)'),'Starts gently so the first, least informed updates can\'t do damage.'],
+['Traces per update','batch × accumulation · course 8 × 2 = 16',ax+pth(curve(u=>140-110*(1-Math.exp(-u*5))+rnd()*38,70),G)+pth(curve(u=>140-110*(1-Math.exp(-u*5))+rnd()*8,70),Y)+lbl(170,40,'4: noisy','var(--mute)')+lbl(150,80,'16: smooth'),'More traces per update means smoother but fewer updates. Accumulation raises it without extra memory.'],
+['Max length','max_length · course 4,096',ax+histo,'Traces longer than this lose their ending. Every trace in this dataset fits in 4,096.'],
+['Learn only the teacher','assistant_only_loss · course True','<rect x="10" y="40" width="'+(280*284/tot)+'" height="60" fill="var(--line)"/>'+RUNS.map((r,i)=>{let x=10+280*RUNS.slice(0,i).reduce((a,q)=>a+q[1],0)/tot;return '<rect x="'+x+'" y="40" width="'+(280*r[1]/tot-2)+'" height="60" fill="'+(r[0]?'var(--y)':'var(--line)')+'"/>'}).join('')+lbl(10,125,'yellow is learned: 20% here, 34% over all traces'),'Off, the model also learns to predict the task and Python\'s errors, text it never writes.'],
+['LoRA','--lora · course off','<rect x="10" y="20" width="180" height="120" rx="6" fill="var(--line)"/>'+lbl(22,44,'1.7B weights')+lbl(22,62,'frozen with LoRA','var(--mute)')+'<rect x="205" y="85" width="40" height="55" rx="4" fill="var(--y)"/><rect x="252" y="105" width="38" height="35" rx="4" fill="var(--y)"/>'+lbl(205,76,'add-ons'),'Trains small add-on weights instead of all 1.7B. About 7 GB instead of 27 GB, but a smaller gain (+0.15 vs +0.24).']];
+$('cards').innerHTML=CARDS.map(c=>'<div class="card"><h3>'+c[0]+'</h3><div class="who">'+c[1]+'</div><svg viewBox="'+V+'" role="img" aria-label="'+c[0]+'">'+c[2]+'</svg><p>'+c[3]+'</p></div>').join('');
+const real=[[0,1.2],[5,.9],[10,.55],[22,.3],[45,.28],[87,.25],[90,.21],[130,.19],[174,.175]].map(([s,l])=>[(10+s/174*280).toFixed(1),(140-l/1.3*125).toFixed(1)]);
+const CC=[
+['Healthy',pth(real,Y)+lbl(180,100,'ends 0.18'),'Fast drop, small step at epoch 2, ends near 0.18.'],
+['Learning rate too low',pth(curve(u=>140-125*(1.2-u*.35)/1.3),Y)+lbl(150,40,'stays high'),'Hardly moves. Raise the learning rate.'],
+['Learning rate too high',pth(curve(u=>140-125*(.4+.8*Math.exp(-u*6))/1.3+(u>.1?(Math.abs(rnd())>.42?-60:rnd()*10):0),70),YY)+lbl(150,30,'spikes','var(--red)'),'Spikes, or the loss shows NaN. Lower it, keep warmup.'],
+['Memorizing',pth(curve(u=>140-125*(.02+1.18*Math.exp(-u*5))/1.3),Y)+lbl(150,120,'near 0','var(--red)'),'Too many epochs. Training loss looks great; evaluation doesn\'t improve.']];
+$('ccards').innerHTML=CC.map(c=>'<div class="card"><h3>'+c[0]+'</h3><svg viewBox="'+V+'" role="img" aria-label="'+c[0]+'">'+ax+c[1]+'</svg><p>'+c[2]+'</p></div>').join('');
+const GD=[['Better error recovery','Add error traces (now 65 of 1,380)'],['Easy problems dominate','Keep 1 or 2 traces per problem'],['Shorter final replies','Trim "Let me know if..." from replies'],['Always knows when to stop','Keep every trace whole']];
+const GS=[['Keep general skills','Lower rate, fewer epochs, or LoRA'],['Learn more from little data','One more epoch, then evaluate'],['Spend less','1 epoch, or LoRA on a smaller GPU'],['Steadier run','Warmup, 16+ traces per update, fixed seed']];
+const gr=a=>a.map(g=>'<div class="g"><b>'+g[0]+'</b><span>→</span><span>'+g[1]+'</span></div>').join('');$('gd').innerHTML=gr(GD);$('gs').innerHTML=gr(GS);
+const BP=[['One change per run','New --run-name and --push-to each time.'],['Judge by the evaluation','Evaluate next to the base model in one job; read the [compare] line.'],['Know your noise','The base model alone varied from 0.465 to 0.511.'],['Read the data first','The model copies everything, habits included.'],['Same format in training and evaluation','Prompt, tools, template, thinking off.'],['Smoke test edits','Run once with --epochs 0.1 before the full run.']];
+$('bp').innerHTML=BP.map(b=>'<li><b>'+b[0]+'</b>'+b[1]+'</li>').join('');
+const TBL=[['learning_rate','1e-5 (1e-4 LoRA)','2e-5','--learning-rate'],['num_train_epochs','2','3','--epochs'],['lr_scheduler_type','cosine','linear','edit'],['warmup_steps','0.05','0','edit'],['per_device_train_batch_size','8','8','edit'],['gradient_accumulation_steps','2','1','edit'],['max_length','4096','1024','edit'],['assistant_only_loss','True','False','edit'],['truncation_mode','keep_start','keep_start','edit'],['packing','False','False','edit'],['gradient_checkpointing','True','True','edit'],['model weights dtype','float32','float32','model_init_kwargs'],['max_grad_norm','1.0','1.0','edit'],['weight_decay','0.0','0.0','edit'],['seed','42','42','edit'],['LoRA r / alpha','16 / 32','','--lora (edit for other values)']];
+$('tbl').innerHTML=TBL.map(r=>'<tr><td><code>'+r[0]+'</code></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td></tr>').join('');
+for(const id of ['boost','ep','lr','lora','sch','wu','bs','ga','ml','ao'])$(id).addEventListener('input',render);
+$('reset').addEventListener('click',()=>{for(const k in C){const el=$(k);if(el.type==='checkbox')el.checked=C[k];else el.value=C[k]}render()});
+const ro=new ResizeObserver(render);ro.observe($('lrsvg'));
+render();
+const T16=[{"task":"Write a python function to remove negative numbers from a list.","len":411,"learned":100},{"task":"Write a python function to sort the given string.","len":401,"learned":101},{"task":"Write a python function to find the smallest missing number from the given array.","len":506,"learned":189},{"task":"Write a function to check if the given expression is balanced or not.","len":485,"learned":180},{"task":"Write a function to check if any list element is present in the given list.","len":467,"learned":135},{"task":"Write a function to find the length of the shortest string that has both str1 and str2 as subsequences.","len":640,"learned":312},{"task":"Write a function to print n-times a list using map function.","len":506,"learned":161},{"task":"Write a function to remove all whitespaces from a string.","len":401,"learned":96},{"task":"Write a function to print the first n lucky numbers.","len":1603,"learned":867},{"task":"Write a function to get dictionary keys as a list.","len":419,"learned":110},{"task":"Write a function to search a literals string in a string and also find the location within the original string where the pattern occurs.","len":452,"learned":132},{"task":"Write a python function to find the index of smallest triangular number with n digits.","len":503,"learned":197},{"task":"Write a function to count the most common character in a given string.","len":448,"learned":144},{"task":"Write a function to remove multiple spaces in a string by using regex.","len":856,"learned":242},{"task":"Write a function to locate the right insertion point for a specified value in sorted order.","len":495,"learned":186},{"task":"Write a function to extract unique values from the given dictionary values.","len":631,"learned":200}];
+const tray=(b,n)=>{const st=b.reduce((a,x)=>a+x.learned,0),mx=Math.max(...b.map(x=>x.len));return '<div class="tray"><h3>Batch '+n+': 8 traces, '+st.toLocaleString()+' tokens to learn</h3>'+b.map(x=>'<div class="tr"><span>'+x.task.replace(/^Write a (python )?function to /,'').replace(/\.$/,'')+'</span><div class="bar2" title="'+x.len+' tokens, '+x.learned+' learned"><i style="width:'+(100*x.learned/1603)+'%"></i><span style="position:absolute;left:'+(100*x.len/1603)+'%;top:-1px;width:2px;height:16px;background:var(--ink)"></span></div></div>').join('')+'<div class="small mute" style="margin-top:6px">Yellow: tokens it learns. Tick: total length. Padded to '+mx.toLocaleString()+' tokens.</div></div>'};
+const B1=T16.slice(0,8),B2=T16.slice(8),L1=B1.reduce((a,x)=>a+x.learned,0),L2=B2.reduce((a,x)=>a+x.learned,0);
+$('trays').innerHTML=tray(B1,1)+tray(B2,2);
+$('sb1').textContent='read, loss, gradient. Weights unchanged. Gradient kept.';$('sb2').textContent='read, loss, gradient added to batch 1\'s.';
+$('shr').textContent=Math.round(100*L2/(L1+L2))+'% of the 3,352 tokens';
+{const s=$('gbars'),W=s.clientWidth||800,H=200,z=W/2,k=(W/2-40)/0.00031;const bar=(y,a,b,c,t)=>'<rect x="'+Math.min(z+a*k,z+b*k)+'" y="'+y+'" width="'+Math.abs((b-a)*k)+'" height="36" rx="4" fill="'+c+'"/><text x="'+(z+b*k+(b>a?8:-8))+'" y="'+(y+24)+'" font-size="14" font-weight="800" text-anchor="'+(b>a?'start':'end')+'" fill="var(--ink)">'+t+'</text>';
+s.setAttribute('viewBox','0 0 '+W+' '+H);s.innerHTML='<line x1="'+z+'" x2="'+z+'" y1="0" y2="'+H+'" stroke="var(--ink)" opacity=".4"/>'+bar(10,0,0.00031,'#c0392b','batch 1: +0.00031')+bar(60,0.00031,0.00019,'#1f6fd1','batch 2: −0.00012')+bar(130,0,0.00019,'var(--y)','total: +0.00019');}
+{const gb=x=>x/1e9,lg=(b,l)=>b*l*151936*4/1e9;const rows=[['Batch 1 (8)',lg(8,640)],['Batch 2 (8)',lg(8,1603)],['All 16 at once',lg(16,1603)]];
+$('membars').innerHTML=rows.map(r=>'<div class="mb"><span>'+r[0]+'</span><div class="track"><i style="width:'+(100*27/80)+'%;background:var(--ink)"></i><i style="left:'+(100*27/80)+'%;width:'+(100*r[1]/80)+'%;background:'+(r[0][0]==='A'?'var(--red)':'var(--y)')+'"></i><span>27 GB + '+r[1].toFixed(1)+' GB logits</span></div></div>').join('')+'<div class="mb"><span>A100</span><div class="track" style="background:none;border:2px dashed var(--ink)"><span style="color:var(--ink)">80 GB</span></div></div>';}
+{const ups=[4,8,16,32,64].map(e=>[e,Math.ceil(Math.ceil(1380/Math.min(e,8))/Math.max(1,e/8))]);$('why3').innerHTML=ups.map((u,i)=>'<rect x="'+(20+i*56)+'" y="'+(130-u[1]/345*110)+'" width="40" height="'+(u[1]/345*110)+'" fill="'+(u[0]===16?'var(--y)':'var(--ink)')+'"/><text x="'+(40+i*56)+'" y="146" font-size="12" text-anchor="middle" fill="var(--ink)">'+u[0]+'</text><text x="'+(40+i*56)+'" y="'+(124-u[1]/345*110)+'" font-size="11" text-anchor="middle" fill="var(--mute)">'+u[1]+'</text>').join('')+'<text x="20" y="14" font-size="12" fill="var(--mute)">updates per epoch, by traces per update</text>';
+$('why1').innerHTML=Array.from({length:16},(_,i)=>'<rect x="'+(20+(i%8)*33)+'" y="'+(i<8?30:85)+'" width="28" height="40" rx="3" fill="'+(i<8?'var(--ink)':'var(--mute)')+'"/>').join('')+'<text x="20" y="22" font-size="12" font-weight="700" fill="var(--ink)">pass 1</text><text x="20" y="140" font-size="12" font-weight="700" fill="var(--ink)">pass 2 → then 1 update</text>';}
+{const s=$('lorasvg'),W=Math.min(s.clientWidth||800,900),S=Math.min(W*0.42,380),th=S*16/2048,H=S+40;s.setAttribute('viewBox','0 0 '+W+' '+H);s.style.height=H+'px';
+const x0=0,xB=S+50,xA=xB+Math.max(th,3)+30;
+s.innerHTML='<rect x="'+x0+'" y="20" width="'+S+'" height="'+S+'" fill="var(--line)"/><text x="'+(S/2)+'" y="'+(S/2+20)+'" text-anchor="middle" font-size="18" font-weight="800" fill="var(--ink)">W, frozen</text><text x="'+(S/2)+'" y="'+(S/2+42)+'" text-anchor="middle" font-size="13" fill="var(--mute)">2,048 × 2,048</text><text x="'+(S+14)+'" y="'+(S/2+28)+'" font-size="28" font-weight="800" fill="var(--ink)">+</text><rect x="'+xB+'" y="20" width="'+Math.max(th,3)+'" height="'+S+'" fill="var(--y)"/><text x="'+(xB+8)+'" y="40" font-size="14" font-weight="800" fill="var(--ink)">B</text><text x="'+(xB+8)+'" y="58" font-size="12" fill="var(--mute)">2,048 × 16</text><rect x="'+xA+'" y="20" width="'+Math.min(S,W-xA-4)+'" height="'+Math.max(th,3)+'" fill="var(--y)"/><text x="'+xA+'" y="'+(20+Math.max(th,3)+18)+'" font-size="14" font-weight="800" fill="var(--ink)">A</text><text x="'+(xA+18)+'" y="'+(20+Math.max(th,3)+18)+'" font-size="12" fill="var(--mute)">16 × 2,048 (cut to fit)</text><text x="'+xA+'" y="'+(S/2+28)+'" font-size="14" fill="var(--mute)">× 2, then added to W</text>';}
+{let sd=11;const rn=()=>((sd=(sd*16807)%2147483647)/2147483647);const A=Array.from({length:16},()=>(rn()*2-1)*0.0221),B=Array.from({length:16},()=>rn()<.5?-1e-4:1e-4);
+const d=2*A.reduce((a,x,i)=>a+x*B[i],0);$('lw1').textContent=(d>=0?'+ ':'− ')+Math.abs(d).toFixed(8);$('lw2').textContent=(0.0371+d).toFixed(8);
+const s=$('pairs'),W=s.clientWidth||800,H=220,cw=(W-20)/16,m=Math.max(...A.map(x=>Math.abs(x*1e-4)));
+s.setAttribute('viewBox','0 0 '+W+' '+H);s.innerHTML=A.map((a,i)=>{const p=a*B[i],h=Math.abs(p)/m*80,x=10+i*cw;return '<rect x="'+(x+4)+'" y="'+(p>0?110-h:110)+'" width="'+(cw-8)+'" height="'+h+'" fill="'+(p>0?'#c0392b':'#1f6fd1')+'"/><text x="'+(x+cw/2)+'" y="210" font-size="11" text-anchor="middle" fill="var(--mute)">'+(i+1)+'</text>'}).join('')+'<line x1="10" x2="'+(W-10)+'" y1="110" y2="110" stroke="var(--ink)"/><text x="10" y="16" font-size="12" fill="var(--mute)">B[0,k] × A[k,0] for k = 1…16: red adds, blue subtracts. Their sum × 2 = '+d.toExponential(2)+'</text>';}
+{const L=$('layers');let r='';for(let i=0;i<28;i++)for(let j=0;j<7;j++)r+='<rect x="'+(10+i*10)+'" y="'+(20+j*16)+'" width="8" height="12" fill="var(--line)"/><rect x="'+(10+i*10)+'" y="'+(30+j*16)+'" width="8" height="2" fill="var(--y)"/>';L.innerHTML=r+'<text x="10" y="146" font-size="12" fill="var(--mute)">28 layers →  7 matrices ↓</text>';}
+function route(){const p=location.hash==='#accumulation'?'accumulation':location.hash==='#lora'?'lora':'sim';for(const k of ['sim','accumulation','lora'])$('pg-'+k).hidden=k!==p;document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));if(p!=='sim')window.scrollTo(0,0);render()}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body></html>

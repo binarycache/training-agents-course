@@ -1,0 +1,265 @@
+{
+ "attempts": 771,
+ "score": 0.4712,
+ "passed_every_test": 320,
+ "failed": 451,
+ "main_cause": [
+  [
+   "wrong answer: fails even the example test in the prompt",
+   157
+  ],
+  [
+   "its code never parsed: \\n escaping error",
+   138
+  ],
+  [
+   "wrong answer: passes the example, fails other hidden tests",
+   45
+  ],
+  [
+   "defined the function under another name",
+   29
+  ],
+  [
+   "sandbox limitation (code would run in normal Python)",
+   27
+  ],
+  [
+   "broken tool call: JSON the server could not parse, so nothing ran",
+   26
+  ],
+  [
+   "crashed on hidden tests (TypeError)",
+   9
+  ],
+  [
+   "crashed on hidden tests (ValueError)",
+   8
+  ],
+  [
+   "calls a helper it never defined",
+   5
+  ],
+  [
+   "crashed on hidden tests (AttributeError)",
+   2
+  ],
+  [
+   "crashed on hidden tests (ZeroDivisionError)",
+   1
+  ],
+  [
+   "its code never parsed: other syntax error",
+   1
+  ],
+  [
+   "crashed on hidden tests (RecursionError)",
+   1
+  ],
+  [
+   "answered without running any code",
+   1
+  ],
+  [
+   "hidden tests call it with other arguments",
+   1
+  ]
+ ],
+ "points_lost_by_cause": [
+  [
+   "wrong answer: fails even the example test in the prompt",
+   139.3
+  ],
+  [
+   "its code never parsed: \\n escaping error",
+   138.0
+  ],
+  [
+   "defined the function under another name",
+   29.0
+  ],
+  [
+   "sandbox limitation (code would run in normal Python)",
+   26.7
+  ],
+  [
+   "broken tool call: JSON the server could not parse, so nothing ran",
+   26.0
+  ],
+  [
+   "wrong answer: passes the example, fails other hidden tests",
+   21.0
+  ],
+  [
+   "crashed on hidden tests (TypeError)",
+   9.0
+  ],
+  [
+   "crashed on hidden tests (ValueError)",
+   6.7
+  ],
+  [
+   "calls a helper it never defined",
+   5.0
+  ],
+  [
+   "crashed on hidden tests (AttributeError)",
+   2.0
+  ],
+  [
+   "crashed on hidden tests (ZeroDivisionError)",
+   1.0
+  ],
+  [
+   "its code never parsed: other syntax error",
+   1.0
+  ],
+  [
+   "crashed on hidden tests (RecursionError)",
+   1.0
+  ],
+  [
+   "answered without running any code",
+   1.0
+  ],
+  [
+   "hidden tests call it with other arguments",
+   1.0
+  ]
+ ],
+ "crash_types": [
+  [
+   "crashed on hidden tests (TypeError)",
+   9
+  ],
+  [
+   "crashed on hidden tests (ValueError)",
+   8
+  ],
+  [
+   "crashed on hidden tests (AttributeError)",
+   2
+  ],
+  [
+   "crashed on hidden tests (ZeroDivisionError)",
+   1
+  ],
+  [
+   "crashed on hidden tests (RecursionError)",
+   1
+  ]
+ ],
+ "flags_in_failed": [
+  [
+   "never ran the example test",
+   347
+  ],
+  [
+   "hit a tool error",
+   275
+  ],
+  [
+   "ran out of turns while still running code",
+   209
+  ],
+  [
+   "hit the \\n escaping error",
+   202
+  ],
+  [
+   "gave a final answer right after an error",
+   26
+  ],
+  [
+   "other syntax error",
+   7
+  ],
+  [
+   "sandbox blocked an import or function",
+   7
+  ],
+  [
+   "reply cut at max tokens",
+   5
+  ],
+  [
+   "used a name it had not defined",
+   4
+  ]
+ ],
+ "flags_in_passed": [
+  [
+   "never ran the example test",
+   170
+  ],
+  [
+   "hit a tool error",
+   101
+  ],
+  [
+   "hit the \\n escaping error",
+   86
+  ],
+  [
+   "ran out of turns while still running code",
+   8
+  ],
+  [
+   "other syntax error",
+   3
+  ],
+  [
+   "used a name it had not defined",
+   3
+  ]
+ ],
+ "code_runs": 2124,
+ "code_runs_with_escaping_error": 1030,
+ "after_escaping_error": [
+  [
+   "same error again",
+   734
+  ],
+  [
+   "next run parsed",
+   153
+  ],
+  [
+   "no further run",
+   143
+  ]
+ ],
+ "attempts_with_escaping_error": 288,
+ "problems": {
+  "total": 257,
+  "solved_all_3": 65,
+  "solved_1_or_2": 81,
+  "solved_none": 111
+ },
+ "turns": [
+  [
+   1,
+   27
+  ],
+  [
+   2,
+   343
+  ],
+  [
+   3,
+   104
+  ],
+  [
+   4,
+   56
+  ],
+  [
+   5,
+   19
+  ],
+  [
+   6,
+   222
+  ]
+ ]
+}
